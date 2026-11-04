@@ -17,6 +17,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/AlexxIT/go2rtc/pkg/core"
 	"github.com/AlexxIT/go2rtc/pkg/mpegts"
@@ -42,6 +44,13 @@ type Client struct {
 	session1 string
 	session2 string
 	request  string
+
+	talkMu     sync.Mutex
+	talkMuxer  *mpegts.Muxer
+	talkPID    uint16
+	talkIdle   *time.Timer
+	talkFailed time.Time
+	talkClosed bool
 
 	recv int
 	send int
@@ -261,9 +270,10 @@ func (c *Client) Close() (err error) {
 	if c.conn1 != nil {
 		err = c.conn1.Close()
 	}
-	if c.conn2 != nil {
-		_ = c.conn2.Close()
-	}
+	c.talkMu.Lock()
+	c.talkClosed = true
+	c.closeTalk()
+	c.talkMu.Unlock()
 	return
 }
 
